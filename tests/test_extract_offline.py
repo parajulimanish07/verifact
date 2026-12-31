@@ -41,7 +41,7 @@ def test_extract_builds_claims_from_provider_output(monkeypatch):
         {"text": "Surge needs more riders than drivers.", "stance": "attributed",
          "attributed_to": "Uber's website", "source_span": "s2"},
     ]
-    monkeypatch.setitem(ex.CALLERS, "gemini", lambda doc, model: fake)
+    monkeypatch.setattr(ex, "ask_json", lambda *args: {"claims": fake})
     claims = ex.extract("any text", provider="gemini")
     assert [c.id for c in claims] == ["c001", "c002"]
     assert claims[1].attributed_to == "Uber's website"

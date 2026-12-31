@@ -1,0 +1,66 @@
+# Each case: a sentence, the page it cites, and the right verdict.
+# Verdicts: supported, partly, contradicted, not_in_source
+#
+# labelled_by: claude-draft means nobody has checked the label yet. Read the
+# page, decide for yourself, then change it to your name. Only labels a person
+# has checked should count in any score you publish.
+
+- id: deepeta-predicts-error
+  page: uber_layer3.page.txt
+  sentence: DeepETA predicts how wrong the baseline arrival time is.
+  verdict: supported
+  labelled_by: claude-draft
+
+- id: eta-is-sum
+  page: uber_layer3.page.txt
+  sentence: Uber's final ETA is the baseline plus the error the model predicts.
+  verdict: supported
+  labelled_by: claude-draft
+
+- id: p95-latency
+  page: uber_layer3.page.txt
+  sentence: The model's 95th percentile response time is around 4 milliseconds.
+  verdict: supported
+  labelled_by: claude-draft
+
+- id: overstated-every-trip
+  page: uber_layer3.page.txt
+  sentence: Two trips of the same distance are always priced differently.
+  verdict: partly
+  labelled_by: claude-draft
+
+- id: half-true-open-source
+  page: uber_layer3.page.txt
+  sentence: DeepETA is a neural network that Uber released as open source.
+  verdict: partly
+  labelled_by: claude-draft
+
+- id: replaces-routing-engine
+  page: uber_layer3.page.txt
+  sentence: DeepETA replaced Uber's routing engine, which is no longer used.
+  verdict: contradicted
+  labelled_by: claude-draft
+
+- id: charged-for-distance
+  page: uber_layer3.page.txt
+  sentence: Uber riders are charged for distance rather than predicted time.
+  verdict: contradicted
+  labelled_by: claude-draft
+
+- id: wrong-latency
+  page: uber_layer3.page.txt
+  sentence: The model's median response time is about two seconds.
+  verdict: contradicted
+  labelled_by: claude-draft
+
+- id: true-but-not-here-founded
+  page: uber_layer3.page.txt
+  sentence: Uber was founded in 2009.
+  verdict: not_in_source
+  labelled_by: claude-draft
+
+- id: accuracy-gain
+  page: uber_layer3.page.txt
+  sentence: DeepETA cut Uber's arrival time errors by 30 percent.
+  verdict: not_in_source
+  labelled_by: claude-draft

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>verifact: does the source really say that?</title>
+<meta name="description" content="Paste a draft with links. verifact opens each link and checks it against the sentence that cites it.">
+<style>
+:root{--bg:#f3f5f1;--paper:#fff;--ink:#1b2420;--soft:#59655f;--line:#cdd5cf;--accent:#17594a;--on-accent:#fff;
+--good:#1c6b45;--warn:#855300;--bad:#a92c22;--mark:#fbeb9d;--mark-ink:#1b2420}
+@media (prefers-color-scheme:dark){:root{--bg:#141917;--paper:#1c2320;--ink:#e7ece9;--soft:#a0ada6;--line:#38433e;--accent:#8fd0bb;--on-accent:#10201a;
+--good:#7fcfa2;--warn:#e6b55c;--bad:#f1948a;--mark:#544a18;--mark-ink:#f6edc4}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
+main{max-width:760px;margin:0 auto;padding:48px 20px 80px}
+.name{font-weight:650;color:var(--accent);margin:0 0 28px}
+h1{font:600 clamp(30px,6vw,44px)/1.12 Georgia,"Times New Roman",serif;margin:0 0 14px;text-wrap:balance}
+.lead{color:var(--soft);margin:0 0 26px;max-width:58ch}
+label{display:block;font-weight:600;margin-bottom:8px}
+textarea{width:100%;min-height:210px;padding:16px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:inherit;font:inherit;resize:vertical}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+button{font:inherit;font-weight:600;padding:11px 20px;min-height:46px;border-radius:6px;border:1px solid var(--accent);cursor:pointer;background:var(--accent);color:var(--on-accent)}
+button.plain{background:transparent;color:var(--accent)}
+button:disabled{opacity:.6;cursor:wait}
+#status{margin:26px 0 0;min-height:1.55em}
+#status.bad{color:var(--bad)}
+h2{font:600 26px/1.25 Georgia,"Times New Roman",serif;margin:36px 0 4px}
+ol{list-style:none;margin:0;padding:0}
+li{padding:24px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+.verdict{font-weight:700;margin:0 0 6px}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.sentence{font:19px/1.5 Georgia,"Times New Roman",serif;margin:0 0 10px}
+.reason{margin:0 0 10px}
+blockquote{margin:0 0 10px;color:var(--soft)}
+blockquote mark{background:var(--mark);color:var(--mark-ink);padding:1px 3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+a{color:var(--accent);overflow-wrap:anywhere}
+.note{margin:18px 0;padding:14px 16px;background:var(--paper);border:1px solid var(--line);border-radius:6px}
+footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:var(--soft);font-size:15px}
+</style>
+</head>
+<body>
+<main>
+  <p class="name">verifact</p>
+  <h1>Does the source really say that?</h1>
+  <p class="lead">Paste a draft that has links in it. Each link is opened and compared with the sentence that cites it, and you see the exact words on the page.</p>
+  <form id="form">
+    <label for="text">Your draft</label>
+    <textarea id="text" maxlength="20000" required></textarea>
+    <div class="actions">
+      <button id="go">Check the links</button>
+      <button type="button" class="plain" id="example">Use an example</button>
+    </div>
+  </form>
+  <p id="status" role="status"></p>
+  <section id="results" aria-live="polite"></section>
+  <footer>Your draft and the linked pages are sent to an AI model to be compared. Don't paste anything private. The checker makes mistakes, so read the quoted words yourself. <a href="https://github.com/parajulimanish07/verifact">See the code</a></footer>
+</main>
+<script>
+const LABEL = {
+  supported: ["The source says this", "good"],
+  partly: ["The source says only part of this", "warn"],
+  contradicted: ["The source says something different", "bad"],
+  not_in_source: ["The source doesn't say this", "bad"],
+  unreadable: ["Couldn't open the source", "warn"],
+  unclear: ["Couldn't decide", "warn"],
+  error: ["Not checked", "warn"],
+};
+const EXAMPLE = `The Sydney Opera House was formally opened in 1973 [by Queen Elizabeth II](https://en.wikipedia.org/wiki/Sydney_Opera_House). It was designed by the Norwegian architect Jørn Utzon (https://en.wikipedia.org/wiki/J%C3%B8rn_Utzon). The Sydney Harbour Bridge opened in 1932 and carries more cars each day than any other bridge in the world (https://en.wikipedia.org/wiki/Sydney_Harbour_Bridge). Ticket sales rose sharply last year【12†L4-L9】.`;
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+$("example").onclick = () => { $("text").value = EXAMPLE; $("text").focus(); };
+
+$("form").onsubmit = async event => {
+  event.preventDefault();
+  $("results").replaceChildren();
+  $("status").className = "";
+  $("status").textContent = "Opening the links and reading them. This can take up to a minute.";
+  $("go").disabled = true;
+  try {
+    const reply = await fetch("/api/check", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: $("text").value})});
+    const data = await reply.json().catch(() => ({}));
+    if (!reply.ok) throw new Error(typeof data.detail === "string" ? data.detail : "The check didn't finish. Try again in a minute.");
+    $("status").textContent = "";
+    show(data);
+  } catch (problem) {
+    $("status").className = "bad";
+    $("status").textContent = problem instanceof TypeError ? "Couldn't reach the checker. Check your connection and try again." : problem.message;
+  } finally { $("go").disabled = false; }
+};
+
+function show({results, dead_markers, skipped}) {
+  const box = $("results");
+  if (results.length) {
+    const good = results.filter(r => r.verdict === "supported").length;
+    box.append(el("h2", "", `${good} of ${plural(results.length, "link backs", "links back")} up the sentence`));
+  } else if (!dead_markers.length) {
+    $("status").textContent = "No links found. Paste a draft that includes the web addresses of its sources.";
+    return;
+  }
+  if (dead_markers.length) {
+    const unique = [...new Set(dead_markers)];
+    box.append(el("p", "note", `${plural(unique.length, "citation leads", "citations lead")} nowhere: ${unique.join("  ")}. A reader can't follow ${unique.length === 1 ? "it" : "them"} to a source.`));
+  }
+  const list = el("ol");
+  for (const r of results) {
+    const [label, tone] = LABEL[r.verdict] || LABEL.unclear;
+    const item = el("li");
+    item.append(el("p", `verdict ${tone}`, label), el("p", "sentence", r.sentence));
+    if (r.reason) item.append(el("p", "reason", r.reason));
+    if (r.quote) { const q = el("blockquote", "", "On the page: "); q.append(el("mark", "", r.quote)); item.append(q); }
+    const link = el("a", "", r.title || r.url);
+    link.href = r.url; link.target = "_blank"; link.rel = "noopener noreferrer nofollow";
+    item.append(link);
+    list.append(item);
+  }
+  box.append(list);
+  if (skipped) box.append(el("p", "note", `${plural(skipped, "more link was", "more links were")} not checked. Paste a shorter section to check the rest.`));
+}
+</script>
+</body>
+</html>
