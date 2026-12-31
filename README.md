@@ -32,12 +32,16 @@ draft → find links → open each page → judge → results
 3. **`judge.py`** asks an AI model to compare the sentence with the page.
 4. **`check.py`** runs the steps for the whole draft. **`app.py`** is the website.
 
-Two decisions matter most:
+Three decisions matter most:
 
 **The AI has to show its evidence.** It must copy the exact words that decided
 the answer, and ordinary code checks those words are really on the page. If they
 aren't, the answer is thrown away. This catches invented quotes. It does not
 catch a real quote that the AI has misunderstood.
+
+**One AI request per draft.** The first version sent one request per link and hit
+the free limit after about five links. Now every sentence is judged in a single
+request, and long pages are cut to their most relevant parts.
 
 **Links are treated as hostile.** The server opens addresses typed by strangers,
 so a link could try to reach private machines behind it. Every address,

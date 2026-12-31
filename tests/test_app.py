@@ -5,6 +5,7 @@ import app as site
 from verifact.check import MAX_LINKS, check_draft
 from verifact.fetch import Page, Unreadable
 from verifact.judge import Judgement
+from verifact.llm import QuotaReached
 
 
 def fake_fetch(url):
@@ -15,10 +16,12 @@ def fake_fetch(url):
     return Page(url, "Title", "text")
 
 
-def fake_judge(sentence, page, context):
-    if "crash" in sentence:
-        raise RuntimeError("quota")
-    return Judgement("supported", "ok", "text")
+def fake_judge(items):
+    if any("quota" in i.sentence for i in items):
+        raise QuotaReached("429")
+    if any("crash" in i.sentence for i in items):
+        raise RuntimeError("boom")
+    return [Judgement("supported", i.sentence, "text") for i in items]
 
 
 def run(text):
@@ -26,8 +29,16 @@ def run(text):
 
 
 def test_one_bad_link_does_not_lose_the_others():
-    out = run("Good one https://a.com\n\nGone https://dead.com\n\nOdd https://odd.com\n\nWill crash https://b.com")
-    assert [r["verdict"] for r in out["results"]] == ["supported", "unreadable", "unreadable", "error"]
+    out = run("Good one https://a.com\n\nGone https://dead.com\n\nOdd https://odd.com\n\nLast https://b.com")
+    assert [r["verdict"] for r in out["results"]] == ["supported", "unreadable", "unreadable", "supported"]
+    assert out["results"][3]["reason"] == "Last"  # answers stay with their own sentence
+
+
+def test_quota_and_other_failures_are_told_apart():
+    quota = run("Hits quota https://a.com")["results"][0]
+    crash = run("Will crash https://a.com")["results"][0]
+    assert quota["verdict"] == crash["verdict"] == "error"
+    assert "quota" in quota["reason"] and "quota" not in crash["reason"]
 
 
 def test_extra_links_are_counted_not_dropped_silently():
