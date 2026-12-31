@@ -1,0 +1,82 @@
+[
+  {
+    "id": "c001",
+    "text": "Uber's routing system uses mapping data and traffic forecasts to select a route and estimate travel time.",
+    "stance": "asserted",
+    "attributed_to": null,
+    "hedge": null,
+    "source_span": "Uber's system uses mapping data and traffic forecasts to pick a route and estimate travel time."
+  },
+  {
+    "id": "c002",
+    "text": "Uber engineers built a deep-learning traffic model called DeepETT.",
+    "stance": "asserted",
+    "attributed_to": null,
+    "hedge": null,
+    "source_span": "Uber engineers built DeepETT, a deep-learning traffic model"
+  },
+  {
+    "id": "c003",
+    "text": "Uber's fare formula starts with a fixed base fee plus time and distance charges.",
+    "stance": "asserted",
+    "attributed_to": null,
+    "hedge": null,
+    "source_span": "Uber starts with a built-in formula: a fixed base fee, plus time and distance charges."
+  },
+  {
+    "id": "c004",
+    "text": "UberX charges a few cents per minute and per kilometre.",
+    "stance": "asserted",
+    "attributed_to": null,
+    "hedge": null,
+    "source_span": "For example, UberX might charge a few cents per minute and per kilometre"
+  },
+  {
+    "id": "c005",
+    "text": "Uber applies a surge multiplier or additional charge when demand spikes in a nearby area.",
+    "stance": "asserted",
+    "attributed_to": null,
+    "hedge": null,
+    "source_span": "If demand nearby has spiked, a surge multiplier or extra charge gets tacked on."
+  },
+  {
+    "id": "c006",
+    "text": "Surge pricing activates when there are more riders than available drivers in an area.",
+    "stance": "asserted",
+    "attributed_to": null,
+    "hedge": null,
+    "source_span": "Uber's site explicitly says surge kicks in when there are more riders than drivers in an area"
+  },
+  {
+    "id": "c007",
+    "text": "Uber's pricing algorithm can adjust fares zone by zone.",
+    "stance": "asserted",
+    "attributed_to": null,
+    "hedge": null,
+    "source_span": "Uber's algorithm can adjust fares zone-by-zone."
+  },
+  {
+    "id": "c008",
+    "text": "Uber's pricing system operates in hyper-local zones, so prices can differ across short distances.",
+    "stance": "attributed",
+    "attributed_to": "Uber's website",
+    "hedge": null,
+    "source_span": "The Uber website confirms the system works in \"hyper-local zones\""
+  },
+  {
+    "id": "c009",
+    "text": "A rider saw a fare of $24 while their friend saw $31 thirty seconds later for the same trip.",
+    "stance": "asserted",
+    "attributed_to": null,
+    "hedge": null,
+    "source_span": "You open the Uber app and see a fare: $24. Thirty seconds later, your friend in the exact same spot types in the same destination and sees $31."
+  },
+  {
+    "id": "c010",
+    "text": "The Uber app sums predicted segment times along a route to produce an initial ETA.",
+    "stance": "asserted",
+    "attributed_to": null,
+    "hedge": null,
+    "source_span": "The app sums those predicted times along your route to get an initial ETA."
+  }
+]
