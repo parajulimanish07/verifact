@@ -95,8 +95,14 @@ $("form").onsubmit = async event => {
 function show({results, dead_markers, skipped}) {
   const box = $("results");
   if (results.length) {
-    const good = results.filter(r => r.verdict === "supported").length;
-    box.append(el("h2", "", `${good} of ${plural(results.length, "link backs", "links back")} up the sentence`));
+    // A page we couldn't read says nothing about the draft, so it isn't counted.
+    const read = results.filter(r => r.verdict !== "error" && r.verdict !== "unreadable");
+    const good = read.filter(r => r.verdict === "supported").length;
+    box.append(el("h2", "", read.length
+      ? `${good} of ${plural(read.length, "source", "sources")} we read ${good === 1 ? "backs" : "back"} up the draft in full`
+      : "None of the links could be checked"));
+    const missed = results.length - read.length;
+    if (missed && read.length) box.append(el("p", "note", `${plural(missed, "link", "links")} couldn't be checked, so ${missed === 1 ? "it isn't" : "they aren't"} counted above.`));
   } else if (!dead_markers.length) {
     $("status").textContent = "No links found. Paste a draft that includes the web addresses of its sources.";
     return;

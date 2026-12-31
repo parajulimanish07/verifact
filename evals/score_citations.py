@@ -41,8 +41,9 @@ def summarise(cases: list, answers: dict) -> dict:
 
 
 def main():
+    from verifact.check import MAX_LINKS
     from verifact.fetch import Page
-    from verifact.judge import judge
+    from verifact.judge import Item, judge
     from verifact.llm import MODEL
 
     cases = load("--checked" in sys.argv)
@@ -50,9 +51,14 @@ def main():
         sys.exit("No cases to score. Check some labels in evals/citations/cases.yaml first.")
 
     answers, details = {}, {}
-    for case in cases:
-        page = Page("", "", (FOLDER / case["page"]).read_text(encoding="utf-8"))
-        result = judge(case["sentence"], page)
+    pages = {name: Page("", "", (FOLDER / name).read_text(encoding="utf-8"))
+             for name in {c["page"] for c in cases}}
+    # Ten at a time, the same as the website, so the score reflects real use.
+    results = []
+    for start in range(0, len(cases), MAX_LINKS):
+        batch = cases[start:start + MAX_LINKS]
+        results += judge([Item(c["sentence"], pages[c["page"]]) for c in batch])
+    for case, result in zip(cases, results):
         answers[case["id"]], details[case["id"]] = result.verdict, result
         mark = "ok   " if result.verdict == case["verdict"] else "WRONG"
         print(f"{mark} {case['id']:<28} label={case['verdict']:<14} got={result.verdict}")
