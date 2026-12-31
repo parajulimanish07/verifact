@@ -6,23 +6,11 @@ invents one, the pipeline confidently checks something the author never said.
 """
 
 import json
-import os
 import re
 from typing import List
 
+from .llm import MODEL, PROVIDER, ask_json
 from .schema import Claim
-
-# Provider SDKs are imported inside the call functions rather than here, so
-# the offline helpers in this module (citation-marker detection, cleaning,
-# serialisation) and the tests run without any SDK installed or API key.
-
-# Gemini is the default because its free tier covers this project's volume.
-PROVIDER = os.environ.get("VERIFACT_PROVIDER", "gemini")
-DEFAULT_MODELS = {
-    "gemini": "gemini-3.8-flash",
-    "anthropic": "claude-haiku-4-5-20251001",
-}
-MODEL = os.environ.get("VERIFACT_MODEL") or DEFAULT_MODELS[PROVIDER]
 
 SYSTEM = """You extract checkable factual claims from documents.
 
@@ -128,52 +116,10 @@ def _clean(raw: dict, index: int) -> Claim:
     )
 
 
-def _call_gemini(document: str, model: str) -> list:
-    from google import genai
-    from google.genai import types
-
-    client = genai.Client()  # reads GEMINI_API_KEY from the environment
-    response = client.models.generate_content(
-        model=model,
-        contents=document,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM,
-            response_mime_type="application/json",
-            response_json_schema=TOOL["input_schema"],
-            temperature=0,
-        ),
-    )
-    if not response.text:
-        raise RuntimeError("Gemini returned an empty response; nothing extracted.")
-    return json.loads(response.text).get("claims", [])
-
-
-def _call_anthropic(document: str, model: str) -> list:
-    import anthropic
-
-    client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY
-    response = client.messages.create(
-        model=model,
-        max_tokens=8000,
-        system=SYSTEM,
-        tools=[TOOL],
-        tool_choice={"type": "tool", "name": "record_claims"},
-        messages=[{"role": "user", "content": document}],
-    )
-    for block in response.content:
-        if block.type == "tool_use":
-            return block.input.get("claims", [])
-    raise RuntimeError("Model returned no tool call; nothing extracted.")
-
-
-CALLERS = {"gemini": _call_gemini, "anthropic": _call_anthropic}
-
-
 def extract(document: str, model: str = MODEL, provider: str = PROVIDER) -> List[Claim]:
     """Extract claims from a document. Raises if the API call fails."""
-    if provider not in CALLERS:
-        raise ValueError(f"Unknown provider {provider!r}; use one of {sorted(CALLERS)}")
-    raw_claims = CALLERS[provider](document, model)
+    answer = ask_json(SYSTEM, document, TOOL["input_schema"], model, provider)
+    raw_claims = answer.get("claims", [])
     return [_clean(c, i + 1) for i, c in enumerate(raw_claims)]
 
 

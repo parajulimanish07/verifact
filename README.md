@@ -1,148 +1,103 @@
 # verifact
 
-Takes a document and tells you which of its factual claims actually hold up.
+Paste a draft that has links in it. verifact opens each link and tells you
+whether the page really says what the sentence claims.
 
-Built because AI writing tools produce confident prose with citations that point
-nowhere, and checking it by hand is slow. The test corpus is a real example: an
-AI-generated article on Uber's pricing containing five fabricated citation
-markers and a claim contradicted by another draft of the same article.
+I built it after an AI tool wrote me a confident article about Uber's pricing.
+Five of its citations pointed nowhere, and checking the rest by hand was slow.
 
-## What it does, eventually
+## What you get for each link
 
-```
-document → claims → evidence → verdicts
-```
-
-1. **Extract** every checkable factual claim, atomic and self-contained
-2. **Retrieve** candidate evidence for each claim from primary sources
-3. **Classify** each claim as supported, contradicted, or unverifiable
-4. **Report** what a reader should not trust
-
-Stage 1 is built. The rest is not.
-
-## Why claims are harder than they look
-
-Three distinctions do most of the work, and getting them wrong makes every
-downstream verdict wrong:
-
-**Asserted vs attributed.** "Uber's take rate rose to 42%" is checked against
-the world. "A Columbia study found Uber's take rate rose to 42%" is checked
-against what that study published. A pipeline that flattens the second into the
-first will mark true statements false.
-
-**Hedges survive.** "UberX might charge a few cents per minute" is not the same
-claim as "UberX charges a few cents per minute." Drop the hedge and the
-verifier marks it false against any real rate card. Keep it and the honest
-verdict is unverifiable.
-
-**Illustrations are not claims.** The article opens with two people seeing $24
-and $31. That is a rhetorical device the author invented. Extracting it as fact
-means the pipeline goes looking for evidence of an event that never happened.
-
-## Stage 1: extraction
-
-```bash
-pip install -r requirements.txt pytest
-cp .env.example .env          # paste your free Gemini key from aistudio.google.com/apikey
-export $(cat .env | xargs)
-
-python evals/run_all.py       # extract + score every labelled document
-```
-
-`run_all.py` caches each document's extraction in `evals/runs/`, so re-scoring
-after you fix a label is free. After changing the prompt or model, run
-`python evals/run_all.py --fresh`. For the detail on one document:
-
-```bash
-python evals/score_extraction.py evals/runs/uber_excerpt.json evals/golden/uber_excerpt.claims.yaml
-```
-
-Gemini (free tier, `gemini-3.8-flash`) is the default. To use Claude instead,
-set `VERIFACT_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`.
-
-### Labelled documents so far
-
-| Document | What it tests |
+| Result | Meaning |
 |---|---|
-| `uber_excerpt` | Sloppy AI-written text: fake citations, a hedged vague claim, attributed claims |
-| `uber_article_layer3` | Careful human writing: vivid invented examples and opinions that must *not* become claims |
+| The source says this | Everything in the sentence is on the page |
+| The source says only part of this | A detail is missing, or the sentence is stronger than the page |
+| The source says something different | The page disagrees |
+| The source doesn't say this | The page doesn't mention it |
+| Couldn't open the source | Dead link, login wall, PDF, or blocked |
+| Couldn't decide | The AI's answer failed a check, so it isn't shown |
 
-### What is verified and what is not
+It also lists citations that lead nowhere, such as `【71†L55-L64】` or a `[9]`
+with no entry in the reference list.
 
-The scorer, the schema guards and the citation-marker detector are tested and
-working — verified against a fixture with planted failures in
-`evals/golden/fixture_extraction.json`. Running that fixture produces:
+## How it works
 
 ```
-  golden claims      9
-  extracted          10
-  matched            8   recall 89%
-  stance wrong       1
-  hedge dropped      1
-  non-claims leaked  1
+draft → find links → open each page → judge → results
+        links.py     fetch.py         judge.py
 ```
 
-Every planted failure was caught. The extraction prompt itself has **not** been
-run against the API — that needs your key. Expect to iterate on it.
+1. **`links.py`** pairs each link with its sentence. No AI involved.
+2. **`fetch.py`** opens the page and strips it down to readable text.
+3. **`judge.py`** asks an AI model to compare the sentence with the page.
+4. **`check.py`** runs the steps for the whole draft. **`app.py`** is the website.
 
-### Scoring is deliberately crude
+Two decisions matter most:
 
-Claims are matched by content-word overlap (Jaccard, threshold 0.45). Two claims
-meaning the same thing in different words will score as a miss. That is a known
-weakness, kept on purpose: a metric you can debug by reading beats an embedding
-score you cannot. Every unmatched pair is printed for you to overrule.
+**The AI has to show its evidence.** It must copy the exact words that decided
+the answer, and ordinary code checks those words are really on the page. If they
+aren't, the answer is thrown away. This catches invented quotes. It does not
+catch a real quote that the AI has misunderstood.
 
-When paraphrase misses become the dominant error, replace it with embedding
-similarity — and keep the old numbers so you can show the improvement.
+**Links are treated as hostile.** The server opens addresses typed by strangers,
+so a link could try to reach private machines behind it. Every address,
+including every redirect, must be public, and the connection goes to the exact
+address that was checked.
 
-## What to do next, in order
-
-1. **Run it.** Add your API key and extract from the Uber excerpt. The first run
-   will disagree with the golden set somewhere interesting.
-
-2. **Argue with the golden set.** It is my labelling, not yours, and it is
-   already known to be incomplete — the fixture run surfaced a real claim I
-   missed ("the app sums predicted segment times to produce an initial ETA").
-   Your judgement is the ground truth. Fix it.
-
-3. **Widen the corpus.** Add the rest of both Uber documents, then your own
-   Medium drafts, then something adversarial — a press release, a paper
-   abstract. Target 15 labelled documents before trusting any number.
-
-4. **Only then move to stage 2.** Retrieval is more fun than labelling. Doing it
-   before extraction is solid means building verification on sand.
-
-### Stage 1 is done when
-
-- Recall above 90% across at least 10 labelled documents
-- Zero non-claims leaked on the golden set
-- Stance correct on every attributed claim
-- You can state the failure mode that costs you the most recall
-
-## Tests and CI
+## Run it
 
 ```bash
-pip install -r requirements.txt pytest
+pip install -r requirements.txt
+cp .env.example .env          # paste a free Gemini key from aistudio.google.com/apikey
+uvicorn app:app --reload --env-file .env
+```
+
+Then open http://localhost:8000.
+
+To put it online, import this repo in Vercel and add `GEMINI_API_KEY` under
+Environment Variables. Vercel finds `app.py` by itself.
+
+## How accurate is it?
+
+**Not measured yet.** `evals/citations/cases.yaml` has 10 starter cases whose
+labels were drafted by an AI and still need a person to check them.
+
+```bash
+export $(grep -v '^#' .env | xargs)
+python evals/score_citations.py --checked
+```
+
+It reports accuracy and **false comfort**: how often it said "the source says
+this" when the source doesn't. That is the worst mistake, because the reader
+stops checking.
+
+## Limits
+
+- It checks the draft against its sources, not against the truth. If the source
+  is wrong, the draft can be wrong and still pass.
+- It can't read PDFs, pages behind a login, or pages built entirely by JavaScript.
+- It checks the first 10 links in a draft.
+- The hourly limit per visitor is kept in memory and resets when the server does.
+
+## Similar tools
+
+[citesure](https://pypi.org/project/citesure/) also checks claims against their
+cited pages, as a command-line tool and library.
+[Loki](https://github.com/Libr-AI/OpenFactVerification) searches the web for
+evidence instead of using the draft's own links. verifact is a web page anyone
+can use without installing anything.
+
+## Tests
+
+```bash
+pip install pytest
 pytest -q
 ```
 
-Fifteen offline tests cover the claim schema guards, the fabricated-citation
-detector, stance and hedge normalisation, and the scorer (it must catch every
-failure planted in `evals/golden/fixture_extraction.json`). None need an API
-key. GitHub Actions runs them on every push (`.github/workflows/ci.yml`).
+The tests need no API key and run on every push.
 
-## Layout
+## Also in this repo: claim extraction
 
-```
-verifact/schema.py       what a claim is — the contract everything else uses
-verifact/extract.py      extraction prompt, tool schema, citation-marker check
-evals/golden/            labelled documents; the reference answers
-evals/score_extraction.py  recall, stance, hedge and precision checks
-scripts/run_extract.py   CLI
-```
-
-## Cost
-
-Extraction runs on a small model by default. The Uber excerpt is roughly 500
-tokens in, 1,500 out — fractions of a cent per document. Stage 6 adds proper
-cost tracking; until then it is not worth optimising.
+The first version aimed to fact-check any document, starting by pulling out every
+checkable claim. That stage (`extract.py`, `schema.py`, `evals/run_all.py`) still
+works on its own, but the website doesn't use it.
