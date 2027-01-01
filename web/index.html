@@ -4,128 +4,276 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>verifact: does the source really say that?</title>
-<meta name="description" content="Paste a draft with links. verifact opens each link and checks it against the sentence that cites it.">
+<meta name="description" content="Paste a draft with links. verifact opens every link and marks the sentences its source doesn't back up.">
+<meta name="theme-color" content="#d3d9d8">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M3 18q4-9 8 0t8 0 8 0' fill='none' stroke='%23cf3a17' stroke-width='5' stroke-linecap='round'/></svg>">
+<link rel="preload" href="/fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root{--bg:#f3f5f1;--paper:#fff;--ink:#1b2420;--soft:#59655f;--line:#cdd5cf;--accent:#17594a;--on-accent:#fff;
---good:#1c6b45;--warn:#855300;--bad:#a92c22;--mark:#fbeb9d;--mark-ink:#1b2420}
-@media (prefers-color-scheme:dark){:root{--bg:#141917;--paper:#1c2320;--ink:#e7ece9;--soft:#a0ada6;--line:#38433e;--accent:#8fd0bb;--on-accent:#10201a;
---good:#7fcfa2;--warn:#e6b55c;--bad:#f1948a;--mark:#544a18;--mark-ink:#f6edc4}}
+@font-face{font-family:Schibsted;src:url(/fonts/schibsted-grotesk.woff2) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:Literata;src:url(/fonts/literata.woff2) format("woff2");font-weight:200 900;font-display:swap}
+:root{--desk:#d3d9d8;--sheet:#fff;--ink:#26292b;--soft:#535b5d;--rule:#b3bcbb;
+--red:#c23212;--amber:#8a5200;--green:#17663f;--grey:#5b6466;--marker:#ffe45e;color-scheme:light}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif}
-main{max-width:760px;margin:0 auto;padding:48px 20px 80px}
-.name{font-weight:650;color:var(--accent);margin:0 0 28px}
-h1{font:600 clamp(30px,6vw,44px)/1.12 Georgia,"Times New Roman",serif;margin:0 0 14px;text-wrap:balance}
-.lead{color:var(--soft);margin:0 0 26px;max-width:58ch}
-label{display:block;font-weight:600;margin-bottom:8px}
-textarea{width:100%;min-height:210px;padding:16px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:inherit;font:inherit;resize:vertical}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
-button{font:inherit;font-weight:600;padding:11px 20px;min-height:46px;border-radius:6px;border:1px solid var(--accent);cursor:pointer;background:var(--accent);color:var(--on-accent)}
-button.plain{background:transparent;color:var(--accent)}
-button:disabled{opacity:.6;cursor:wait}
-#status{margin:26px 0 0;min-height:1.55em}
-#status.bad{color:var(--bad)}
-h2{font:600 26px/1.25 Georgia,"Times New Roman",serif;margin:36px 0 4px}
-ol{list-style:none;margin:0;padding:0}
-li{padding:24px 0;border-top:1px solid var(--line)}
-li:first-child{border-top:0}
-.verdict{font-weight:700;margin:0 0 6px}
-.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-.sentence{font:19px/1.5 Georgia,"Times New Roman",serif;margin:0 0 10px}
-.reason{margin:0 0 10px}
-blockquote{margin:0 0 10px;color:var(--soft)}
-blockquote mark{background:var(--mark);color:var(--mark-ink);padding:1px 3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-a{color:var(--accent);overflow-wrap:anywhere}
-.note{margin:18px 0;padding:14px 16px;background:var(--paper);border:1px solid var(--line);border-radius:6px}
-footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:var(--soft);font-size:15px}
+html{scroll-padding:24px}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 Schibsted,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:0 32px}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
+.top{display:flex;justify-content:space-between;align-items:baseline;padding-top:22px;font-weight:600}
+.top strong{font-size:19px;font-weight:800;letter-spacing:-.02em}
+.top a{font-weight:500}
+h1{font-size:clamp(38px,6.1vw,76px);line-height:.98;letter-spacing:-.045em;font-weight:800;margin:clamp(36px,6vw,68px) 0 18px;max-width:13ch}
+.lead{font-size:19px;max-width:54ch;margin:0 0 clamp(28px,4vw,44px)}
+
+.work{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:0 48px;align-items:start;padding-bottom:72px}
+.bar{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px 24px;margin-bottom:14px;min-height:46px}
+#summary{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:0}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+button{font:inherit;font-weight:600;min-height:46px;padding:0 20px;border:0;border-radius:4px;background:var(--ink);color:#fff;cursor:pointer}
+button:hover{background:#000}
+button.plain{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+button.plain:hover{background:var(--ink);color:#fff}
+button:disabled{opacity:.55;cursor:wait}
+
+.sheet{background:var(--sheet);padding:clamp(22px,4vw,48px);min-height:340px;font:19px/1.8 Literata,Georgia,serif}
+.sheet p,.sheet h3{margin:0 0 1em;overflow-wrap:anywhere}
+.sheet h3{font-size:1.15em;line-height:1.4}
+.sheet p.item{padding-left:1.1em;text-indent:-1.1em}
+.sheet p.item::before{content:"–";display:inline-block;width:1.1em;text-indent:0}
+.sheet>:last-child{margin-bottom:0}
+textarea.sheet{display:block;width:100%;min-height:400px;border:0;border-radius:0;color:inherit;resize:vertical}
+textarea::placeholder{color:#6a7375;opacity:1}
+
+/* The editor's marks. Colour is never the only signal: each has its own line. */
+.mark{text-decoration:underline 2px;text-underline-offset:5px;text-decoration-skip-ink:none;cursor:pointer;padding:2px 0}
+.mark:hover,.mark.on{background:#eceff0}
+.mark sup,.num{font:700 12px/1 Schibsted,Arial,sans-serif}
+.mark sup{margin-left:3px;text-indent:0;text-decoration:none;display:inline-block;vertical-align:super}
+.mark.supported{text-decoration-color:var(--green);text-decoration-thickness:1.5px}
+.mark.partly{text-decoration-style:dashed;text-decoration-color:var(--amber)}
+.mark.contradicted,.mark.not_in_source{text-decoration-style:wavy;text-decoration-color:var(--red)}
+.mark.unreadable,.mark.unclear,.mark.error,.mark.skipped{text-decoration-style:dotted;text-decoration-color:var(--grey)}
+del{color:var(--red);font:600 .8em Schibsted,Arial,sans-serif;text-decoration-thickness:2px;margin-left:3px}
+
+#notes{list-style:none;margin:0;padding:0}
+#notes li{display:grid;grid-template-columns:26px minmax(0,1fr);padding:18px 0;border-top:1px solid var(--rule)}
+#notes li:first-child{border-top:0;padding-top:4px}
+#notes p{margin:0 0 8px}
+#notes .verdict{font-weight:700;font-size:17px}
+.num{padding-top:7px}
+.supported .verdict{color:var(--green)}.partly .verdict{color:var(--amber)}
+.contradicted .verdict,.not_in_source .verdict,.dead .verdict{color:var(--red)}
+.quote{font:16px/1.65 Literata,Georgia,serif;overflow-wrap:anywhere}
+.quote mark{background:var(--marker);color:var(--ink);padding:2px 4px;margin-left:-4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+#notes li.on .verdict{text-decoration:underline 2px;text-underline-offset:4px}
+#notes a{color:var(--soft);font-size:15px;overflow-wrap:anywhere}
+.help{color:var(--ink);max-width:36ch}
+.help p{margin:0 0 12px}
+.help .problem{font-weight:600;color:var(--red)}
+footer{border-top:1px solid var(--rule);padding:22px 0 40px;color:var(--soft);font-size:15px}
+footer p{margin:0;max-width:72ch}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+@media (max-width:820px){
+  .wrap{padding:0 18px}
+  .work{grid-template-columns:minmax(0,1fr);gap:26px 0}
+  .bar{margin-bottom:-10px}
+  .lead{font-size:18px}
+  .sheet{font-size:18px;min-height:0}
+  textarea.sheet{min-height:300px}
+}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 </style>
 </head>
 <body>
-<main>
-  <p class="name">verifact</p>
-  <h1>Does the source really say that?</h1>
-  <p class="lead">Paste a draft that has links in it. Each link is opened and compared with the sentence that cites it, and you see the exact words on the page.</p>
-  <form id="form">
-    <label for="text">Your draft</label>
-    <textarea id="text" maxlength="20000" required></textarea>
-    <div class="actions">
-      <button id="go">Check the links</button>
-      <button type="button" class="plain" id="example">Use an example</button>
-    </div>
-  </form>
-  <p id="status" role="status"></p>
-  <section id="results" aria-live="polite"></section>
-  <footer>Your draft and the linked pages are sent to an AI model to be compared. Don't paste anything private. The checker makes mistakes, so read the quoted words yourself. <a href="https://github.com/parajulimanish07/verifact">See the code</a></footer>
-</main>
+<div class="wrap">
+  <header class="top"><strong>verifact</strong><a href="https://github.com/parajulimanish07/verifact">Code on GitHub</a></header>
+  <main>
+    <h1>Does the source really say that?</h1>
+    <p class="lead">Paste a draft with links in it. verifact opens every link, reads the page, and marks the sentences it doesn't back up.</p>
+    <form class="work" id="form">
+      <div class="bar">
+        <h2 id="summary" role="status"></h2>
+        <div class="actions" id="reading"><button type="button" id="new">Check your own draft</button><button type="button" class="plain" id="edit">Edit this one</button></div>
+        <div class="actions" id="writing" hidden><button id="go">Check the links</button><button type="button" class="plain" id="example">See the example</button></div>
+      </div>
+      <div>
+        <div class="sheet" id="draft"></div>
+        <label class="sr" for="text">Your draft</label>
+        <textarea class="sheet" id="text" maxlength="20000" required hidden placeholder="Paste your draft here, with the full web address after each fact it supports."></textarea>
+      </div>
+      <div>
+        <ol id="notes"></ol>
+        <div class="help" id="help" hidden></div>
+      </div>
+    </form>
+  </main>
+  <footer><p>Your draft and the linked pages are sent to an AI model, so don't paste anything private. It makes mistakes. Read the highlighted words yourself before you trust a mark.</p></footer>
+</div>
 <script>
 const LABEL = {
-  supported: ["The source says this", "good"],
-  partly: ["The source says only part of this", "warn"],
-  contradicted: ["The source says something different", "bad"],
-  not_in_source: ["The source doesn't say this", "bad"],
-  unreadable: ["Couldn't open the source", "warn"],
-  unclear: ["Couldn't decide", "warn"],
-  error: ["Not checked", "warn"],
+  supported: "The source says this",
+  partly: "The source says only part of this",
+  contradicted: "The source says something different",
+  not_in_source: "The source doesn't say this",
+  unreadable: "Couldn't open the source",
+  unclear: "Couldn't decide",
+  error: "Not checked",
+  skipped: "Not checked",
 };
-const EXAMPLE = `The Sydney Opera House was formally opened in 1973 [by Queen Elizabeth II](https://en.wikipedia.org/wiki/Sydney_Opera_House). It was designed by the Norwegian architect Jørn Utzon (https://en.wikipedia.org/wiki/J%C3%B8rn_Utzon). The Sydney Harbour Bridge opened in 1932 and carries more cars each day than any other bridge in the world (https://en.wikipedia.org/wiki/Sydney_Harbour_Bridge). Ticket sales rose sharply last year【12†L4-L9】.`;
+// Worst first: a sentence with several links is marked by its weakest one.
+const ORDER = ["contradicted", "not_in_source", "partly", "unclear", "unreadable", "error", "skipped", "supported"];
+
+const WIKI = "https://en.wikipedia.org/wiki/";
+const EXAMPLE_TEXT = `The Sydney Opera House was formally opened in 1973 by Queen Elizabeth II (${WIKI}Sydney_Opera_House). It was designed by the Norwegian architect Jørn Utzon (${WIKI}J%C3%B8rn_Utzon). The Sydney Harbour Bridge opened in 1932 and carries more cars each day than any other bridge in the world (${WIKI}Sydney_Harbour_Bridge). Ticket sales rose sharply last year【12†L4-L9】.`;
+// Shortened from a real check, so the first visit shows a result without using the AI.
+const EXAMPLE = {
+  skipped: 0, dead_markers: ["【12†L4-L9】"],
+  passages: [
+    {text: "The Sydney Opera House was formally opened in 1973 by Queen Elizabeth II.", block: 0, kind: "text", links: [0], dead: []},
+    {text: "It was designed by the Norwegian architect Jørn Utzon.", block: 0, kind: "text", links: [1], dead: []},
+    {text: "The Sydney Harbour Bridge opened in 1932 and carries more cars each day than any other bridge in the world.", block: 0, kind: "text", links: [2], dead: []},
+    {text: "Ticket sales rose sharply last year.", block: 0, kind: "text", links: [], dead: ["【12†L4-L9】"]},
+  ],
+  results: [
+    {verdict: "supported", reason: "", quote: "formally opened by Queen Elizabeth II, on 20 October 1973", title: "Sydney Opera House - Wikipedia", url: WIKI + "Sydney_Opera_House"},
+    {verdict: "contradicted", reason: "The page states that Jørn Utzon was Danish, not Norwegian.", quote: "was a Danish architect", title: "Jørn Utzon - Wikipedia", url: WIKI + "J%C3%B8rn_Utzon"},
+    {verdict: "partly", reason: "The page confirms 1932, but doesn't mention carrying more cars than any other bridge.", quote: "and opened in 1932", title: "Sydney Harbour Bridge - Wikipedia", url: WIKI + "Sydney_Harbour_Bridge"},
+  ],
+};
+
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+let shownText = "";
 
-$("example").onclick = () => { $("text").value = EXAMPLE; $("text").focus(); };
+function mode(name) {
+  const writing = name === "writing";
+  for (const id of ["writing", "text", "help"]) $(id).hidden = !writing;
+  for (const id of ["reading", "draft", "notes"]) $(id).hidden = writing;
+}
+
+function help(problem) {
+  const box = $("help");
+  box.replaceChildren();
+  if (problem) box.append(el("p", "problem", problem));
+  box.append(el("p", "", "Each fact needs its link in the same sentence, like this:"),
+             el("p", "quote", "Nepal has seven provinces (https://example.com/nepal)."),
+             el("p", "", "Markdown links and numbered references like [1] work too. The first 10 links are checked."));
+}
+
+function write(text, problem = "") {
+  $("text").value = text;
+  $("summary").textContent = "Your draft";
+  help(problem);
+  mode("writing");
+  $("text").focus();
+}
+
+function summary({results, dead_markers}) {
+  const read = results.filter(r => !["error", "unreadable"].includes(r.verdict));
+  const good = read.filter(r => r.verdict === "supported").length;
+  const missed = results.length - read.length;
+  const parts = [];
+  if (read.length) parts.push(`${good} of ${plural(read.length, "source", "sources")} we read ${good === 1 ? "backs" : "back"} up the draft in full.`);
+  else if (results.length) parts.push("None of the links could be checked.");
+  if (missed && read.length) parts.push(`${plural(missed, "link", "links")} couldn't be checked.`);
+  if (!results.length) parts.push(`${plural(dead_markers.length, "citation leads", "citations lead")} nowhere.`);
+  return parts.join(" ");
+}
+
+function light(n) {
+  document.querySelectorAll("[data-n]").forEach(x => x.classList.toggle("on", x.dataset.n === String(n)));
+}
+
+function show(data, text, prefix = "") {
+  shownText = text;
+  $("summary").textContent = prefix + summary(data);
+  const draft = $("draft"), notes = $("notes");
+  draft.replaceChildren(); notes.replaceChildren();
+  let n = 0, block = null, holder;
+
+  for (const p of data.passages) {
+    if (p.block !== block) {
+      block = p.block;
+      holder = el(p.kind === "heading" ? "h3" : "p", p.kind === "item" ? "item" : "");
+      draft.append(holder);
+    }
+    const checks = p.links.map(i => data.results[i] || {verdict: "skipped"});
+    const shown = checks.filter(c => c.verdict !== "skipped");
+    let sentence;
+    if (checks.length) {
+      const worst = ORDER.find(v => checks.some(c => c.verdict === v)) || "unclear";
+      sentence = el(shown.length ? "a" : "span", `mark ${worst}`, p.text);
+      if (shown.length) { sentence.href = `#note-${n + 1}`; sentence.id = `mark-${n + 1}`; }
+    } else sentence = el("span", "", p.text);
+    holder.append(sentence);
+
+    const first = n + 1;
+    for (const c of shown) {
+      n++;
+      sentence.append(el("sup", "", String(n)));
+      notes.append(note(c, n, first));
+    }
+    if (shown.length) { sentence.dataset.n = first; sentence.onclick = () => light(first); }
+    for (const marker of p.dead) {
+      n++;
+      const struck = el("del", "", marker);
+      holder.append(struck, el("sup", "num", String(n)));
+      const item = el("li", "dead");
+      const body = el("div");
+      body.append(el("p", "verdict", "This citation leads nowhere"), el("p", "", "There's no link behind it, so a reader can't find the source."));
+      item.append(el("span", "num", String(n)), body);
+      notes.append(item);
+    }
+    holder.append(" ");
+  }
+  if (data.skipped) {
+    const item = el("li"), body = el("div");
+    body.append(el("p", "verdict", `${plural(data.skipped, "more link", "more links")} not checked`), el("p", "", "Only the first 10 are. Paste a shorter section to check the rest."));
+    item.append(el("span"), body);
+    notes.append(item);
+  }
+  mode("reading");
+}
+
+function note(c, n, group) {
+  const item = el("li", c.verdict), body = el("div");
+  item.id = `note-${n}`; item.dataset.n = group;
+  body.append(el("p", "verdict", LABEL[c.verdict] || LABEL.unclear));
+  if (c.reason) body.append(el("p", "", c.reason));
+  if (c.quote) { const q = el("p", "quote"); q.append(el("mark", "", c.quote)); body.append(q); }
+  const link = el("a", "", c.title || c.url);
+  link.href = c.url; link.target = "_blank"; link.rel = "noopener noreferrer nofollow";
+  body.append(link);
+  item.append(el("span", "num", String(n)), body);
+  return item;
+}
+
+$("new").onclick = () => write("");
+$("edit").onclick = () => write(shownText);
+$("example").onclick = () => show(EXAMPLE, EXAMPLE_TEXT, "Example: ");
 
 $("form").onsubmit = async event => {
   event.preventDefault();
-  $("results").replaceChildren();
-  $("status").className = "";
-  $("status").textContent = "Opening the links and reading them. This can take up to a minute.";
-  $("go").disabled = true;
+  const text = $("text").value;
+  $("summary").textContent = "Opening the links and reading them. This can take a minute.";
+  help("");
+  $("go").disabled = $("example").disabled = $("text").readOnly = true;
+  let data, problem = "";
   try {
-    const reply = await fetch("/api/check", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: $("text").value})});
-    const data = await reply.json().catch(() => ({}));
-    if (!reply.ok) throw new Error(typeof data.detail === "string" ? data.detail : "The check didn't finish. Try again in a minute.");
-    $("status").textContent = "";
-    show(data);
-  } catch (problem) {
-    $("status").className = "bad";
-    $("status").textContent = problem instanceof TypeError ? "Couldn't reach the checker. Check your connection and try again." : problem.message;
-  } finally { $("go").disabled = false; }
+    const reply = await fetch("/api/check", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text})});
+    data = await reply.json().catch(() => ({}));
+    if (!reply.ok) problem = typeof data.detail === "string" ? data.detail : "The check didn't finish. Try again in a minute.";
+    else if (!data.results.length && !data.dead_markers.length) problem = "There are no links in this draft, so there's nothing to check.";
+  } catch { problem = "Couldn't reach the checker. Check your connection and try again."; }
+  $("go").disabled = $("example").disabled = $("text").readOnly = false;
+  if (problem) write(text, problem); else show(data, text);
 };
 
-function show({results, dead_markers, skipped}) {
-  const box = $("results");
-  if (results.length) {
-    // A page we couldn't read says nothing about the draft, so it isn't counted.
-    const read = results.filter(r => r.verdict !== "error" && r.verdict !== "unreadable");
-    const good = read.filter(r => r.verdict === "supported").length;
-    box.append(el("h2", "", read.length
-      ? `${good} of ${plural(read.length, "source", "sources")} we read ${good === 1 ? "backs" : "back"} up the draft in full`
-      : "None of the links could be checked"));
-    const missed = results.length - read.length;
-    if (missed && read.length) box.append(el("p", "note", `${plural(missed, "link", "links")} couldn't be checked, so ${missed === 1 ? "it isn't" : "they aren't"} counted above.`));
-  } else if (!dead_markers.length) {
-    $("status").textContent = "No links found. Paste a draft that includes the web addresses of its sources.";
-    return;
-  }
-  if (dead_markers.length) {
-    const unique = [...new Set(dead_markers)];
-    box.append(el("p", "note", `${plural(unique.length, "citation leads", "citations lead")} nowhere: ${unique.join("  ")}. A reader can't follow ${unique.length === 1 ? "it" : "them"} to a source.`));
-  }
-  const list = el("ol");
-  for (const r of results) {
-    const [label, tone] = LABEL[r.verdict] || LABEL.unclear;
-    const item = el("li");
-    item.append(el("p", `verdict ${tone}`, label), el("p", "sentence", r.sentence));
-    if (r.reason) item.append(el("p", "reason", r.reason));
-    if (r.quote) { const q = el("blockquote", "", "On the page: "); q.append(el("mark", "", r.quote)); item.append(q); }
-    const link = el("a", "", r.title || r.url);
-    link.href = r.url; link.target = "_blank"; link.rel = "noopener noreferrer nofollow";
-    item.append(link);
-    list.append(item);
-  }
-  box.append(list);
-  if (skipped) box.append(el("p", "note", `${plural(skipped, "more link was", "more links were")} not checked. Paste a shorter section to check the rest.`));
-}
+show(EXAMPLE, EXAMPLE_TEXT, "Example: ");
 </script>
 </body>
 </html>

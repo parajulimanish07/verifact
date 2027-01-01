@@ -2,6 +2,7 @@
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 
 from .fetch import Unreadable, fetch
 from .judge import Item, judge
@@ -60,5 +61,6 @@ def check_draft(text: str, fetch=fetch, judge=judge) -> dict:
         results.append(result)
 
     return {"results": results,
+            "passages": [asdict(p) for p in draft.passages],
             "dead_markers": draft.dead_markers,
             "skipped": len(draft.citations) - len(todo)}
