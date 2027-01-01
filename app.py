@@ -10,6 +10,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from verifact.check import check_draft
@@ -41,6 +42,9 @@ def too_many(visitor: str, now: float) -> bool:
     return False
 
 
+app.mount("/fonts", StaticFiles(directory=Path(__file__).parent / "web" / "fonts"))
+
+
 @app.get("/", response_class=HTMLResponse)
 def home():
     return PAGE
@@ -48,9 +52,8 @@ def home():
 
 @app.post("/api/check")
 def check(body: Draft, request: Request):
-    draft = find_citations(body.text)
-    if not draft.citations:  # nothing to look up, so no AI needed
-        return {"results": [], "dead_markers": draft.dead_markers, "skipped": 0}
+    if not find_citations(body.text).citations:
+        return check_draft(body.text)  # nothing to look up, so no AI is used
     if not os.environ.get(KEY_NAME):
         raise HTTPException(503, "The checker isn't set up yet: its AI key is missing.")
     if too_many(request.client.host if request.client else "unknown", time.time()):

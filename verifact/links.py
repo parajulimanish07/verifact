@@ -40,8 +40,22 @@ class Citation:
 
 
 @dataclass
+class Passage:
+    """One sentence of the draft, so the website can show the draft marked up."""
+    text: str
+    block: int
+    """Sentences with the same number belong to the same paragraph."""
+    kind: str = "text"
+    """text, heading or item (a list item)"""
+    links: List[int] = field(default_factory=list)
+    """Positions in Draft.citations."""
+    dead: List[str] = field(default_factory=list)
+
+
+@dataclass
 class Draft:
     citations: List[Citation] = field(default_factory=list)
+    passages: List[Passage] = field(default_factory=list)
     dead_markers: List[str] = field(default_factory=list)
 
 
@@ -105,8 +119,10 @@ def find_citations(text: str) -> Draft:
     prose, references = _take_references(_blocks(text))
     previous = ""
 
-    for block in prose:
-        urls, labels = [], []
+    for number, block in enumerate(prose):
+        kind = ("heading" if block.startswith("#") else
+                "item" if re.match(r"(?:[-*+]|\d{1,3}[.)])\s", block) else "text")
+        urls, labels = [], []  # a dead marker takes a slot too, as url None
 
         def slot(url, label=""):
             urls.append(url)
@@ -121,9 +137,14 @@ def find_citations(text: str) -> Draft:
             if match.group(1) in references:
                 return slot(references[match.group(1)])
             draft.dead_markers.append(match.group(0))
-            return ""
+            return dead(match)
 
-        block = re.sub(r"【[^】]*】", "", block)
+        def dead(match):
+            markers[len(urls)] = match.group(0)
+            return slot(None)
+
+        markers = {}
+        block = re.sub(r"【[^】]*】|\[\d+†[^\]]*\]", dead, block)
         block = NEW_BLOCK.sub("", block)
         block = MARKDOWN.sub(lambda m: slot(m.group(2), m.group(1)), block)
         block = re.sub(URL, bare, block)
@@ -135,12 +156,17 @@ def find_citations(text: str) -> Draft:
             sentence = SLOT.sub(lambda m: labels[int(m.group(1))], raw)
             sentence = re.sub(r"\((?:source|see|via)?:?\s*\)|\*\*|__|`", "", sentence)
             sentence = re.sub(r"\s+([.,;:!?])", r"\1", re.sub(r"\s+", " ", sentence)).strip(" ,")
+            if not re.search(r"\w", sentence):
+                continue
             if POINTER.match(sentence) and previous:
                 sentence, context = previous, ""
             else:
                 context = previous
-            for url in dict.fromkeys(urls[n] for n in found):
-                if re.search(r"\w", sentence):
-                    draft.citations.append(Citation(sentence, url, context))
+                draft.passages.append(Passage(sentence, number, kind))
+            passage = draft.passages[-1]
+            passage.dead += [markers[n] for n in found if n in markers]
+            for url in dict.fromkeys(urls[n] for n in found if urls[n]):
+                passage.links.append(len(draft.citations))
+                draft.citations.append(Citation(sentence, url, context))
             previous = sentence
     return draft

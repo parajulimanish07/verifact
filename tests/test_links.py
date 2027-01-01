@@ -46,3 +46,12 @@ def test_previous_sentence_is_kept_as_context():
 def test_ai_markers_are_dead():
     draft = find_citations("Fares rose【71†L55-L64】.")
     assert draft.citations == [] and draft.dead_markers == ["【71†L55-L64】"]
+
+
+def test_passages_rebuild_the_draft_with_its_links_and_dead_markers():
+    draft = find_citations("# Fares\n\nFares rose【7†L1】. Profits fell (https://a.com). See https://b.com.\n\n- Riders left [9]")
+    assert [(p.text, p.block, p.kind, p.links, p.dead) for p in draft.passages] == [
+        ("Fares", 0, "heading", [], []),
+        ("Fares rose.", 1, "text", [], ["【7†L1】"]),
+        ("Profits fell.", 1, "text", [0, 1], []),
+        ("Riders left", 2, "item", [], ["[9]"])]
